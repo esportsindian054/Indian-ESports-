@@ -355,6 +355,14 @@ body:not(.authenticated) .hidden{display:none!important}
 .tdm-full-note{font-size:12px;color:#ff7777;font-weight:800;margin-top:5px}
 </style>
 
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#10101b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Indian Esports">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(e){ console.warn('Service worker registration failed',e); }); }); }</script>
 </head>
 <body>
 <script>document.addEventListener("DOMContentLoaded",()=>{const login=document.getElementById("loginForm"),reg=document.getElementById("playerRegisterForm"),title=document.getElementById("authFormTitle"),help=document.getElementById("authHelp"),a=document.getElementById("showLogin"),b=document.getElementById("showRegister"),card=document.getElementById("authCard"),back=document.getElementById("authBack");function mode(m,open=true){const isLogin=m==="login";login.classList.toggle("hidden",!isLogin);reg.classList.toggle("hidden",isLogin);title.textContent=isLogin?"Login":"Sign Up";help.textContent=isLogin?"Email और Password से लॉगिन करें।":"अपना अकाउंट बनाएँ और Email Verification पूरा करें।";a.classList.toggle("active",isLogin);b.classList.toggle("active",!isLogin);if(open&&window.matchMedia("(max-width:650px)").matches)card.classList.add("show-form")}a.addEventListener("click",()=>mode("login"));b.addEventListener("click",()=>mode("register"));back.addEventListener("click",()=>card.classList.remove("show-form"));mode("login",false)});</script>
