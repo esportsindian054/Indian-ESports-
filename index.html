@@ -883,7 +883,7 @@ try {
    batch.set(referrerWalletRef,{uid:referrerUid,balance:increment(10),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
    batch.set(playerWalletRef,{uid:user.uid,balance:increment(10),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
    batch.set(referrerLedgerRef,{uid:referrerUid,amount:10,type:'credit',note:'Referral Invite Reward • '+code,referralClaimUid:user.uid,createdAt:serverTimestamp()});
-   batch.set(playerLedgerRef,{uid:user.uid,amount:10,type:'credit',note:'Welcome Referral Reward • '+code,referrerUid,createdAt:serverTimestamp()});
+   batch.set(playerLedgerRef,{uid:user.uid,amount:10,type:'credit',note:'Welcome Referral Reward • '+code,referrerUid,referralClaimUid:user.uid,createdAt:serverTimestamp()});
    await batch.commit();
    return {rewarded:true,coins:10,referrerUid};
  };
