@@ -824,7 +824,7 @@ window.mahakalFirebase = { app: firebaseApp, auth: firebaseAuth, db: firestoreDB
 </script>
 <script type="module">
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, collection, onSnapshot, query, where, orderBy, runTransaction, limit } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+import { doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, collection, onSnapshot, query, where, orderBy, runTransaction, limit, writeBatch, increment } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const ADMIN_UID = "AmeyflKzAGTrsWf9vvheq03EAK12";
 const ADMIN_UIDS = new Set([ADMIN_UID, "9SJeyxas8EfIBt0ui5P7rTngOg73"]);
 const isAdminUid = uid => ADMIN_UIDS.has(uid);
@@ -876,24 +876,15 @@ try {
    const playerWalletRef=doc(db,'wallets',user.uid);
    const referrerLedgerRef=doc(db,'coinTransactions','referral_'+user.uid);
    const playerLedgerRef=doc(db,'coinTransactions','referral_new_'+user.uid);
-   await runTransaction(db,async tx=>{
-     const claimSnap=await tx.get(claimRef);
-     const refWalletSnap=await tx.get(referrerWalletRef);
-     const playerWalletSnap=await tx.get(playerWalletRef);
-     const refLedgerSnap=await tx.get(referrerLedgerRef);
-     const playerLedgerSnap=await tx.get(playerLedgerRef);
-     const latestCode=await tx.get(codeRef);
-     if(claimSnap.exists() || refLedgerSnap.exists() || playerLedgerSnap.exists()) throw new Error('इस अकाउंट को Referral Reward पहले ही दिया जा चुका है।');
-     if(!latestCode.exists() || latestCode.data().active!==true || latestCode.data().uid!==referrerUid) throw new Error('Referral Code अब उपलब्ध नहीं है।');
-     const refOld=refWalletSnap.exists()?Number(refWalletSnap.data().balance??refWalletSnap.data().coins??0):0;
-     const playerOld=playerWalletSnap.exists()?Number(playerWalletSnap.data().balance??playerWalletSnap.data().coins??0):0;
-     if(!Number.isSafeInteger(refOld)||refOld<0||!Number.isSafeInteger(playerOld)||playerOld<0) throw new Error('Wallet बैलेंस सही नहीं है।');
-     tx.set(claimRef,{uid:user.uid,referrerUid,referralCode:code,reward:10,createdAt:serverTimestamp()});
-     tx.set(referrerWalletRef,{uid:referrerUid,balance:refOld+10,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
-     tx.set(playerWalletRef,{uid:user.uid,balance:playerOld+10,updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
-     tx.set(referrerLedgerRef,{uid:referrerUid,amount:10,type:'credit',note:'Referral Invite Reward • '+code,referralClaimUid:user.uid,createdAt:serverTimestamp()});
-     tx.set(playerLedgerRef,{uid:user.uid,amount:10,type:'credit',note:'Welcome Referral Reward • '+code,referrerUid,createdAt:serverTimestamp()});
-   });
+   const claimSnap=await getDoc(claimRef);
+   if(claimSnap.exists()) throw new Error('इस अकाउंट को Referral Reward पहले ही दिया जा चुका है।');
+   const batch=writeBatch(db);
+   batch.set(claimRef,{uid:user.uid,referrerUid,referralCode:code,reward:10,createdAt:serverTimestamp()});
+   batch.set(referrerWalletRef,{uid:referrerUid,balance:increment(10),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
+   batch.set(playerWalletRef,{uid:user.uid,balance:increment(10),updatedAt:serverTimestamp(),updatedBy:user.uid},{merge:true});
+   batch.set(referrerLedgerRef,{uid:referrerUid,amount:10,type:'credit',note:'Referral Invite Reward • '+code,referralClaimUid:user.uid,createdAt:serverTimestamp()});
+   batch.set(playerLedgerRef,{uid:user.uid,amount:10,type:'credit',note:'Welcome Referral Reward • '+code,referrerUid,createdAt:serverTimestamp()});
+   await batch.commit();
    return {rewarded:true,coins:10,referrerUid};
  };
  window.saveMahakalProfile=async profile=>{const user=auth.currentUser;if(!user)throw new Error('पहले Login करें।');await setDoc(doc(db,'players',user.uid),{uid:user.uid,email:user.email||'',name:profile.name||'',mobile:profile.mobile||user.phoneNumber||'',ign:profile.ign||'',updatedAt:serverTimestamp()},{merge:true});};
