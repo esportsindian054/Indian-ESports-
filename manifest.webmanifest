@@ -1,26 +1,31 @@
 {
-  "id": "./",
-  "name": "Indian Esports",
+  "name": "Indian ESPORTS",
   "short_name": "Indian Esports",
-  "description": "Indian Esports tournament app",
+  "description": "Mahakal Esports tournament arena for BGMI and Free Fire.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0b13",
+  "background_color": "#10101b",
   "theme_color": "#10101b",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
