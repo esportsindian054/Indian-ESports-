@@ -482,6 +482,11 @@ nav#nav button:active .bottom-icon{transform:scale(.9)}
 .hs-card{content-visibility:auto;contain-intrinsic-size:auto 190px}
 @media (prefers-reduced-motion:reduce){.page:not(.hidden){animation:none}*{transition:none!important}}
 </style>
+<style id="noSelectStyle">
+/* Players only (not Admin): no select/copy/translate on-screen text. Inputs still work. */
+body:not(.is-admin),body:not(.is-admin) *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body:not(.is-admin) input,body:not(.is-admin) textarea,body:not(.is-admin) select,body:not(.is-admin) [contenteditable="true"],body:not(.is-admin) [contenteditable=""],body:not(.is-admin) .allow-select,body:not(.is-admin) .allow-select *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+</style>
 </head>
 <body>
 <div id="qrScreen" role="dialog" aria-modal="true" aria-label="Scan to pay">
@@ -1044,7 +1049,7 @@ window.addEventListener('popstate',()=>{const id=(location.hash||'#home').slice(
 let walletTab='overview';
 let entryFilter='All';
 function setEntryFilter(filter){entryFilter=filter;document.querySelectorAll('[data-efilter]').forEach(b=>b.classList.toggle('secondary',b.dataset.efilter!==filter));renderMyEntries();}
-function renderMyEntries(){const list=document.getElementById('myEntries');if(!list)return;const rows=data.entries.filter(e=>entryFilter==='All'||String(e.status||'Upcoming').toLowerCase()===entryFilter.toLowerCase());list.innerHTML=rows.map(e=>{const room=e.roomId||e.roomID||e.room_id;const pass=e.roomPassword||e.roomPass||e.password;return `<div class="card"><div class="row"><b>${esc(e.tname)}</b><span class="pill wait">${esc(e.status||'Upcoming')}</span></div><div class="muted" style="margin-top:7px">${esc(e.game)} • ${esc(e.mode)} • Gaming Name: ${esc(e.gamingName||e.ign||'Not provided')}</div>${room?`<div class="item" style="margin-top:10px"><b>🎮 Match Room Details</b><div class="muted">Room ID: ${esc(room)}</div>${pass?`<div class="muted">Password: ${esc(pass)}</div>`:''}</div>`:``}</div>`}).join('')||'<div class="empty">इस श्रेणी में अभी कोई एंट्री नहीं है।</div>';}
+function renderMyEntries(){const list=document.getElementById('myEntries');if(!list)return;const rows=data.entries.filter(e=>entryFilter==='All'||String(e.status||'Upcoming').toLowerCase()===entryFilter.toLowerCase());list.innerHTML=rows.map(e=>{const room=e.roomId||e.roomID||e.room_id;const pass=e.roomPassword||e.roomPass||e.password;return `<div class="card"><div class="row"><b>${esc(e.tname)}</b><span class="pill wait">${esc(e.status||'Upcoming')}</span></div><div class="muted" style="margin-top:7px">${esc(e.game)} • ${esc(e.mode)} • Gaming Name: ${esc(e.gamingName||e.ign||'Not provided')}</div>${room?`<div class="item" style="margin-top:10px"><b>🎮 Match Room Details</b><div class="muted">Room ID: <span class="allow-select">${esc(room)}</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>${pass?`<div class="muted">Password: <span class="allow-select">${esc(pass)}</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>`:''}</div>`:``}</div>`}).join('')||'<div class="empty">इस श्रेणी में अभी कोई एंट्री नहीं है।</div>';}
 function setWalletTab(tab){
  walletTab=tab;
  document.querySelectorAll('#walletTabs [data-wtab]').forEach(b=>b.classList.toggle('active',b.dataset.wtab===tab));
@@ -1110,7 +1115,7 @@ async function shareReferralTo(platform){const status=document.getElementById('r
 function joinDemoLuckyDraw(){data.demoLuckyEntries=(data.demoLuckyEntries||0)+1;localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('luckyEntryCount').textContent=data.demoLuckyEntries;document.getElementById('luckyStatus').textContent='Demo entry recorded on this device only. No cash prize or wallet credit.'}
 function renderEarn(){document.getElementById('referralCode').textContent=getReferralCode()||'Login to view';document.getElementById('luckyEntryCount').textContent=data.demoLuckyEntries||0;}
 function setNotificationFilter(filter){notificationFilter=filter;renderNotifications()}
-function renderNotifications(){document.querySelectorAll('[data-nfilter]').forEach(b=>b.classList.toggle('secondary',b.dataset.nfilter!==notificationFilter));const list=data.notifications.filter(n=>notificationFilter==='All'||n.type===notificationFilter).slice().reverse();document.getElementById('notificationList').innerHTML=list.map(n=>`<div class="card"><div class="row"><span class="pill">${n.type==='Match'?'🎮 Match Room':n.type==='Winning'?'🥇 Winning':'🏆 Tournament'}</span><small class="muted">${new Date(n.date).toLocaleString()}</small></div><h3>${esc(n.title)}</h3><p>${esc(n.message)}</p>${n.roomId?`<div class="item"><b>Room ID:</b> ${esc(n.roomId)}</div>`:''}${n.roomPassword?`<div class="item"><b>Password:</b> ${esc(n.roomPassword)}</div>`:''}</div>`).join('')||'<div class="empty">इस कैटेगरी में अभी कोई नई सूचना नहीं है।</div>'}
+function renderNotifications(){document.querySelectorAll('[data-nfilter]').forEach(b=>b.classList.toggle('secondary',b.dataset.nfilter!==notificationFilter));const list=data.notifications.filter(n=>notificationFilter==='All'||n.type===notificationFilter).slice().reverse();document.getElementById('notificationList').innerHTML=list.map(n=>`<div class="card"><div class="row"><span class="pill">${n.type==='Match'?'🎮 Match Room':n.type==='Winning'?'🥇 Winning':'🏆 Tournament'}</span><small class="muted">${new Date(n.date).toLocaleString()}</small></div><h3>${esc(n.title)}</h3><p>${esc(n.message)}</p>${n.roomId?`<div class="item"><b>Room ID:</b> <span class="allow-select">${esc(n.roomId)}</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>`:''}${n.roomPassword?`<div class="item"><b>Password:</b> <span class="allow-select">${esc(n.roomPassword)}</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>`:''}</div>`).join('')||'<div class="empty">इस कैटेगरी में अभी कोई नई सूचना नहीं है।</div>'}
 function gameAllowed(g){g=String(g||'').trim();return /bgmi/i.test(g)||/free\s*fire|^ff\b/i.test(g)||/^(sniper tdm|wow mode)$/i.test(g);}
 function gameMatches(g,cat){g=String(g||'').trim();cat=String(cat||'').trim();if(cat==='Free Fire')return /free\s*fire|^ff\b/i.test(g);return g.toLowerCase()===cat.toLowerCase();}
 function setGameCategory(game,label){selectedGameCategory=game;selectedGameMode=label;setTournamentFilter('Upcoming');showPage('tournaments');const title=document.getElementById('gameFilterTitle');if(title)title.textContent=label+' • Tournaments';}
@@ -1342,7 +1347,7 @@ let stopWithdrawalFeed=null;function startWithdrawalFeed(user){if(stopWithdrawal
  let stopCoinHistory=null;function startCoinHistoryFeed(user){if(stopCoinHistory){stopCoinHistory();stopCoinHistory=null;}const box=document.getElementById('coinHistoryList'),st=document.getElementById('coinHistoryStatus');if(!isAdminUid(user?.uid)){if(box)box.innerHTML='';window.mahakalMyCoinHistory=null;window.mahakalMyCoinHistoryError='';if(user?.uid){stopCoinHistory=onSnapshot(query(collection(db,'coinTransactions'),where('uid','==',user.uid),limit(300)),snap=>{window.mahakalMyCoinHistory=snap.docs.map(d=>({id:d.id,...d.data()}));window.mahakalMyCoinHistoryError='';if(typeof render==='function')render();},err=>{window.mahakalMyCoinHistory=[];window.mahakalMyCoinHistoryError=err&&err.message?err.message:String(err);if(typeof render==='function')render();});}return;}if(st)st.textContent='ऑनलाइन रिकॉर्ड लोड हो रहे हैं…';stopCoinHistory=onSnapshot(query(collection(db,'coinTransactions'),orderBy('createdAt','desc'),limit(100)),snap=>{const rows=snap.docs.map(d=>({id:d.id,...d.data()}));if(st)st.textContent='कुल हाल के रिकॉर्ड: '+rows.length;if(box)box.innerHTML=rows.map(x=>`<div class="item"><b>${x.type==='credit'?'+':'−'}${Number(x.amount||0).toLocaleString('en-IN')} Coins</b><div class="muted">Player UID: ${esc(x.uid)} • ${esc(x.note||'')}</div><div class="muted">${x.createdAt?.toDate?x.createdAt.toDate().toLocaleString():''}</div></div>`).join('')||'<p class="muted">अभी कोई Coin transaction नहीं है।</p>';},err=>{if(st)st.textContent='History लोड नहीं हुई: '+err.message;});}
  function startAdminRegistrationFeed(user){if(stopAdminRegistrations){stopAdminRegistrations();stopAdminRegistrations=null;}if(!isAdminUid(user?.uid)){adminCloudEntries=null;renderAdminRegistrations();return;}const status=document.getElementById('adminEntriesStatus');if(status)status.textContent='Firebase से ऑनलाइन रजिस्ट्रेशन लोड हो रहे हैं…';stopAdminRegistrations=onSnapshot(collection(db,'registrations'),snap=>{adminCloudEntries=snap.docs.map(d=>d.data()).sort((a,b)=>{const ta=a.createdAt?.toMillis?.()||0,tb=b.createdAt?.toMillis?.()||0;return tb-ta;});renderAdminRegistrations();},err=>{if(status)status.textContent='Firebase अनुमति/कनेक्शन त्रुटि: '+err.message;});}
  onAuthStateChanged(auth,async user=>{
-   window.mahakalFirebaseUser=user||null;
+   window.mahakalFirebaseUser=user||null;document.body.classList.toggle('is-admin',!!user&&isAdminUid(user.uid));
    if(user){
      /* Never carry a previous account's profile name into the newly signed-in account. */
      if(!isAdminUid(user.uid)){data.profile={name:'',mobile:user.phoneNumber||'',ign:''};}
@@ -1543,5 +1548,17 @@ window.addEventListener('load',function(){var splash=document.getElementById('ap
  window.iePEAfterSave=function(){try{localStorage.setItem(peKey(),'0');}catch(e){}peApply();ieToast('✅ प्रोफाइल सेव हो गई');window.scrollTo({top:0,behavior:'smooth'});};
  try{updateTopbar();peApply();}catch(e){}
 })();
+</script>
+<script>
+/* Block long-press menu / selection outside input fields */
+document.addEventListener('contextmenu',function(e){if(document.body.classList.contains('is-admin'))return;var t=e.target;if(t&&t.closest&&t.closest('input,textarea,[contenteditable],.allow-select'))return;e.preventDefault();});
+document.addEventListener('selectstart',function(e){if(document.body.classList.contains('is-admin'))return;var t=e.target;t=(t&&t.nodeType===3)?t.parentElement:t;if(t&&t.closest&&t.closest('input,textarea,[contenteditable],.allow-select'))return;e.preventDefault();});
+</script>
+<script>
+/* Copy button for Room ID / Password */
+window.ieCopy=function(btn){var el=btn.previousElementSibling,t=el?el.textContent.trim():'';
+ function done(){var o=btn.textContent;btn.textContent='✅ Copied';setTimeout(function(){btn.textContent=o;},1500);}
+ function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb);}else fb();};
 </script>
 </body></html>
