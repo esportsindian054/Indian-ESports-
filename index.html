@@ -489,7 +489,7 @@ nav#nav button:active .bottom-icon{transform:scale(.9)}
 <div class="qs-card">
 <div class="qs-head"><b id="qsName">Mahakal Esports</b><span id="qsSub">Scan to pay</span></div>
 <div class="qs-body">
-<div id="qsPay"><img id="qsImg" alt="Payment QR"><div class="qs-valid" id="qsValid">Valid until <b id="qsClock">3:00</b></div></div>
+<div id="qsPay"><img id="qsImg" alt="Payment QR"><div class="qs-valid" id="qsValid">Valid until <b id="qsClock">3:00</b></div><input type="text" id="qsUtr" class="qs-utr" placeholder="UTR / Transaction ID डालें" autocomplete="off" autocapitalize="characters" maxlength="35" aria-label="UTR number"><button type="button" id="qsPaid" class="qs-paid" disabled>Payment Successful</button></div>
 <div id="qsExpired" class="qs-expired" style="display:none">QR का समय खत्म हो गया।<br><button type="button" id="qsRestart">QR दोबारा खोलें</button></div>
 <div id="qsOk" class="qs-ok" style="display:none"><i>✓</i>Payment Successful</div>
 </div></div></div>
@@ -648,6 +648,11 @@ nav#nav button:active .bottom-icon{transform:scale(.9)}
 #qrScreen .qs-valid{margin-top:20px;font-size:14px;color:#333}
 #qrScreen .qs-valid b{margin-left:6px;font-variant-numeric:tabular-nums}
 #qrScreen .qs-valid.low b{color:#d93025}
+#qrScreen .qs-utr{display:block!important;width:100%!important;box-sizing:border-box!important;margin:16px 0 0!important;padding:13px 12px!important;border:1px solid #c5c9d0!important;border-radius:10px!important;background:#fff!important;color:#222!important;font-size:15px!important;text-align:center;letter-spacing:.5px;box-shadow:none!important;outline:0!important}
+#qrScreen .qs-utr:focus{border-color:#1f9d55!important}
+#qrScreen .qs-paid{display:block!important;position:static!important;width:100%!important;margin:12px 0 0!important;padding:14px 12px!important;border:0!important;border-radius:10px!important;background:#1f9d55!important;color:#fff!important;font-size:16px!important;font-weight:700!important;box-shadow:none!important;cursor:pointer}
+#qrScreen .qs-paid:disabled{background:#aeb4bc!important;cursor:not-allowed}
+#qrScreen .qs-paid:before,#qrScreen .qs-paid:after{display:none!important;content:none!important}
 #qrScreen .qs-expired{padding:18px 0 6px;font-size:15px;line-height:1.5;color:#333}
 #qrScreen .qs-expired button{margin-top:14px;background:#6500f5;color:#fff;border:0;border-radius:10px;padding:11px 18px;font-weight:700}
 #qrScreen .qs-ok{padding:34px 0 28px;font-size:22px;font-weight:700;color:#1f9d55}
@@ -1188,9 +1193,13 @@ function qrIdx(){try{const v=Number(localStorage.getItem('mahakalQrIdx'));return
 function qrNext(){try{localStorage.setItem('mahakalQrIdx',String((qrIdx()+1)%QR_IMAGES.length));}catch(e){}}
 function qrPaymentSuccess(){if(!document.getElementById('qrScreen').classList.contains('open')||document.getElementById('qsOk').style.display==='block')return;qrStop();qsShow('ok');qrNext();}
 window.mahakalPaymentSuccess=qrPaymentSuccess;
-function openSelectedMahakalUPI(){if(!selectedCoinPack)return;qrStop();document.getElementById('qsImg').src=QR_IMAGES[qrIdx()];document.getElementById('qsName').textContent=QR_PAYEE_NAME;document.getElementById('qsSub').textContent='Scan to pay ₹'+selectedCoinPack.amount;qsShow('pay');document.getElementById('qrScreen').classList.add('open');qrDeadline=Date.now()+180000;qrTick();qrTimerId=setInterval(qrTick,500);}
+function openSelectedMahakalUPI(){if(!selectedCoinPack)return;qrStop();document.getElementById('qsImg').src=QR_IMAGES[qrIdx()];document.getElementById('qsName').textContent=QR_PAYEE_NAME;document.getElementById('qsSub').textContent='Scan to pay ₹'+selectedCoinPack.amount;qsShow('pay');document.getElementById('qsUtr').value='';qsCheck();document.getElementById('qrScreen').classList.add('open');qrDeadline=Date.now()+180000;qrTick();qrTimerId=setInterval(qrTick,500);}
 document.getElementById('qsRestart').addEventListener('click',()=>{if(selectedCoinPack)openSelectedMahakalUPI();});
 document.getElementById('qsBack').addEventListener('click',qrClose);
+function qsUtrVal(){return document.getElementById('qsUtr').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase();}
+function qsCheck(){document.getElementById('qsPaid').disabled=!(qsUtrVal().length>=12);}
+document.getElementById('qsUtr').addEventListener('input',e=>{const t=e.target,v=qsUtrVal();if(t.value!==v)t.value=v;qsCheck();});
+document.getElementById('qsPaid').addEventListener('click',async()=>{const btn=document.getElementById('qsPaid');if(!selectedCoinPack)return;if(!window.submitMahakalDepositRequest){alert('Firebase कनेक्शन तैयार नहीं है। कृपया दोबारा कोशिश करें।');return}const txn=qsUtrVal();if(txn.length<12){qsCheck();return}btn.disabled=true;btn.textContent='भेज रहे हैं…';try{await window.submitMahakalDepositRequest({amount:selectedCoinPack.amount,coins:selectedCoinPack.coins,transactionId:txn,payerName:'',mobile:(data&&data.profile&&data.profile.mobile)||''});qrPaymentSuccess();}catch(err){alert('रिक्वेस्ट नहीं भेजी गई: '+(err.message||err));}finally{btn.textContent='Payment Successful';qsCheck();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')qrClose();});
 window.addEventListener('mahakal-coins-added',qrPaymentSuccess);
 document.querySelectorAll('.coin-package').forEach(card=>card.addEventListener('click',()=>{selectedCoinPack={amount:Number(card.dataset.amount),coins:Number(card.dataset.coins)};openSelectedMahakalUPI();}));
