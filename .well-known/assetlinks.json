@@ -1,1 +1,8 @@
-
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.esportsindian054.twa",
+        "sha256_cert_fingerprints": ["A8:7A:85:60:53:0A:7C:2C:93:10:6F:A0:B0:2F:44:C8:88:6C:3D:BA:13:21:A5:27:07:73:8A:E0:11:7B:15:FD"]
+      }
+    }]
