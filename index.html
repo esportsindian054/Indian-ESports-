@@ -1499,6 +1499,7 @@ var n=0,iv=setInterval(function(){n++;var done=false;try{done=check();}catch(e){
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 const firebaseConfig = {
@@ -1511,6 +1512,8 @@ const firebaseConfig = {
   measurementId: "G-YEG9GEK1PG"
 };
 const firebaseApp = initializeApp(firebaseConfig);
+// App Check (monitoring mode): sends tokens with every request; enforcement is switched on later in the Firebase console.
+try{ initializeAppCheck(firebaseApp,{provider:new ReCaptchaEnterpriseProvider('6LcJNUQuAAAAAEe4xDvE57MCzfhG9_8eKsJ6DLQM'),isTokenAutoRefreshEnabled:true}); }catch(e){ console.warn('App Check init failed:',e); }
 const firebaseAuth = getAuth(firebaseApp);
 const firestoreDB = getFirestore(firebaseApp);
 window.mahakalFirebase = { app: firebaseApp, auth: firebaseAuth, db: firestoreDB };
