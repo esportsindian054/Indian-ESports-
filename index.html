@@ -1065,9 +1065,96 @@ body:not(.is-admin) input,body:not(.is-admin) textarea,body:not(.is-admin) selec
    try{
     await window.saveMahakalTournament(obj);
     t.prizeDetails=val;closeSheet();toast('✅ Prize Details अपडेट हो गया');
-    if(typeof render==='function')render();
-    var det=document.getElementById('tournamentDetail');
-    if(det&&!det.classList.contains('hidden')&&typeof openTournament==='function'&&Number(selectedTournamentId)===Number(t.id))openTournament(t.id);
+    secAfter(t);
+   }catch(e){msg.textContent=errText(e);b.disabled=false;}
+  };
+ };
+
+ /* ---- Match page: section editors (Admin) ---- */
+ var SEC={
+  title:{h:'नाम / Game / Mode',f:[['name','text','नाम'],['game','text','Game'],['mode','text','Mode (Solo / Duo / Squad)']]},
+  amounts:{h:'Entry Fee / Per Kill / Prize Pool',f:[['fee','number','Entry Fee'],['perKill','number','Per Kill'],['prize','number','Prize Pool']]},
+  typemap:{h:'Type / Version / Map',f:[['mode','text','Type (Solo / Duo / Squad)'],['version','text','Version'],['map','text','Map']]},
+  date:{h:'Date & Time',f:[['date','text','Date & Time (जैसे 15 Dec, 8:00 PM)']]},
+  status:{h:'Status',f:[['status','select','Status']]}
+ };
+ function secFind(id){return (typeof data!=='undefined'?data.tournaments:[]).find(function(x){return Number(x.id)===Number(id);});}
+ function secAfter(t){
+  if(typeof render==='function')render();
+  var det=document.getElementById('tournamentDetail');
+  if(det&&!det.classList.contains('hidden')&&typeof openTournament==='function'&&Number(selectedTournamentId)===Number(t.id)){var y=window.scrollY;openTournament(t.id);window.scrollTo(0,y);}
+ }
+ function secShell(title,t,inner,extraBtns){
+  return '<h3>'+title+'</h3><p class="muted" style="margin:0 0 10px">'+h(t.name||'')+'</p><div style="display:grid;gap:10px">'+inner+'</div><div class="ie-row"><button type="button" id="ieSecSave">सेव करें</button>'+(extraBtns||'')+'<button type="button" class="secondary" id="ieSecCancel">रद्द करें</button></div><p class="ie-msg" id="ieSecMsg"></p>';
+ }
+ function aboutDefaultText(){
+  var d=document.createElement('div');
+  try{d.innerHTML=mkAboutMatchHtml();}catch(e){return '';}
+  var c=d.querySelector('details > div');if(!c)return d.textContent.trim();
+  var out=[];
+  Array.prototype.forEach.call(c.children,function(n){
+   if(n.tagName==='UL'){out.push(Array.prototype.map.call(n.children,function(li){return '• '+li.textContent.trim();}).join('\n'));}
+   else{var tx=n.textContent.trim();if(tx)out.push(tx);}
+  });
+  return out.join('\n\n');
+ }
+ function secRoom(t){
+  var rm=(window.mahakalRooms||{})[String(t.id)]||{};var had=!!rm.roomId;
+  var inner='<div><label>Room ID</label><input class="ie-in" id="ieRoomId" value="'+h(rm.roomId||'')+'" placeholder="Room ID"></div><div><label>Room Password</label><input class="ie-in" id="ieRoomPw" value="'+h(rm.roomPassword||'')+'" placeholder="Password"></div>';
+  var u=openSheet(secShell('🎮 Room ID / Password',t,inner)),msg=u.querySelector('#ieSecMsg');
+  u.querySelector('#ieSecCancel').onclick=closeSheet;
+  u.querySelector('#ieSecSave').onclick=async function(ev){
+   var b=ev.currentTarget,room=u.querySelector('#ieRoomId').value.trim(),pass=u.querySelector('#ieRoomPw').value.trim();
+   if(!room){msg.textContent='Room ID खाली नहीं हो सकता।';return;}
+   b.disabled=true;msg.textContent='सेव हो रहा है…';
+   try{
+    if(!window.publishMahakalRoom)throw new Error('Firebase अभी तैयार नहीं है।');
+    await window.publishMahakalRoom(t.id,room,pass);
+    window.mahakalRooms=window.mahakalRooms||{};window.mahakalRooms[String(t.id)]={tid:Number(t.id),roomId:room,roomPassword:pass};
+    try{data.entries.forEach(function(en){if(Number(en.tid)===Number(t.id)){en.roomId=room;en.roomPassword=pass;if(!had)en.status='Ongoing';}});if(typeof save==='function')save();}catch(e){}
+    closeSheet();toast('✅ Room ID / Password अपडेट हो गया');
+    try{refreshRoomBox(t.id);}catch(e){}
+   }catch(e){msg.textContent=errText(e);b.disabled=false;}
+  };
+ }
+ function secAbout(t){
+  var def=aboutDefaultText();
+  var inner='<div><label>About this match / Rules (खाली लाइन से नया पैराग्राफ)</label><textarea class="ie-in" id="ieAboutTxt" rows="14">'+h(String(t.about||'').trim()||def)+'</textarea></div>';
+  var u=openSheet(secShell('📝 About this match',t,inner,'<button type="button" class="secondary" id="ieAboutReset">डिफ़ॉल्ट पर वापस</button>')),msg=u.querySelector('#ieSecMsg');
+  u.querySelector('#ieSecCancel').onclick=closeSheet;
+  async function go(val,btn){
+   var obj=Object.assign({},t,{about:val});delete obj.updatedAt;
+   btn.disabled=true;msg.textContent='सेव हो रहा है…';
+   try{await window.saveMahakalTournament(obj);t.about=val;closeSheet();toast('✅ About अपडेट हो गया');secAfter(t);}
+   catch(e){msg.textContent=errText(e);btn.disabled=false;}
+  }
+  u.querySelector('#ieSecSave').onclick=function(ev){var v=String(u.querySelector('#ieAboutTxt').value).replace(/^\s+|\s+$/g,'');go(v===def.trim()?'':v,ev.currentTarget);};
+  u.querySelector('#ieAboutReset').onclick=function(ev){go('',ev.currentTarget);};
+ }
+ window.ieSecEdit=function(id,key){
+  if(!isAdmin())return;
+  var t=secFind(id);if(!t){toast('टूर्नामेंट नहीं मिला');return;}
+  if(key==='room')return secRoom(t);
+  if(key==='about')return secAbout(t);
+  if(key==='prize')return window.iePrizeEdit(id);
+  var S=SEC[key];if(!S)return;
+  var inner=S.f.map(function(f){
+   if(f[1]==='select')return '<div><label>'+f[2]+'</label><select class="ie-in" data-f="'+f[0]+'">'+['Upcoming','Ongoing','Results'].map(function(x){return '<option'+(x===(t.status||'Upcoming')?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>';
+   return '<div><label>'+f[2]+'</label><input class="ie-in" data-f="'+f[0]+'" type="'+f[1]+'" '+(f[1]==='number'?'inputmode="decimal" step="any"':'')+' value="'+h(t[f[0]]==null?'':t[f[0]])+'"></div>';
+  }).join('');
+  var u=openSheet(secShell('✏️ '+S.h,t,inner)),msg=u.querySelector('#ieSecMsg');
+  u.querySelector('#ieSecCancel').onclick=closeSheet;
+  u.querySelector('#ieSecSave').onclick=async function(ev){
+   var b=ev.currentTarget,vals={};
+   u.querySelectorAll('[data-f]').forEach(function(i){var k=i.getAttribute('data-f'),isNum=S.f.some(function(f){return f[0]===k&&f[1]==='number';});vals[k]=isNum?Number(i.value||0):String(i.value).replace(/^\s+|\s+$/g,'');});
+   if(key==='title'&&!vals.name){msg.textContent='नाम खाली नहीं हो सकता।';return;}
+   var obj=Object.assign({},t,vals);delete obj.updatedAt;
+   b.disabled=true;msg.textContent='सेव हो रहा है…';
+   try{
+    await window.saveMahakalTournament(obj);
+    Object.assign(t,vals);
+    if(key==='status'){try{data.entries.filter(function(en){return Number(en.tid)===Number(t.id);}).forEach(function(en){en.status=(vals.status==='Results'?'Completed':vals.status);});if(typeof save==='function')save();}catch(e){}}
+    closeSheet();toast('✅ अपडेट हो गया');secAfter(t);
    }catch(e){msg.textContent=errText(e);b.disabled=false;}
   };
  };
@@ -1254,7 +1341,11 @@ function renderTournaments(){
   return `<article class="tournament-match-card">${adminEditChip(t.id)}${poster}<div class="match-body"><div class="match-head">${logo?`<img class="match-logo" src="${logo}" alt="Mahakal ESports">`:'<div class="match-logo">🏆</div>'}<div style="min-width:0"><h3 class="match-title" style="cursor:pointer" onclick="openTournament(${t.id})">${esc(t.name||t.game+' MATCH')}</h3><div class="match-time">Time: ${esc(t.date||'जल्द घोषित होगा')}</div></div></div><div class="match-stats"><div><div class="match-stat-label">Prize Pool</div><div class="match-stat-value">${tournamentAmount(t,t.prize)}</div></div><div><div class="match-stat-label">Per Kill</div><div class="match-stat-value">${tournamentAmount(t,t.perKill||0)}</div></div><div><div class="match-stat-label">Entry Fee</div><div class="match-stat-value">${tournamentAmount(t,t.fee)}</div></div><div><div class="match-stat-label">Type</div><div class="match-stat-value">${esc(modeLabel(t))}</div></div><div><div class="match-stat-label">Version</div><div class="match-stat-value">${esc(t.version||'TPP')}</div></div><div><div class="match-stat-label">Map</div><div class="match-stat-value map-value">${esc(t.map||(tdm?'WAREHOUSE':'ALL WEAPONS'))}</div></div></div>${t.prizeDetails?`<div class="match-prize-details"><span>Prize Details</span>${esc(t.prizeDetails)}</div>`:''}${featureChips(t)}<div class="match-bottom"><div class="match-progress"><div class="match-progress-bar"><span style="width:${pct}%"></span></div><div class="match-small"><span>${full&&tdm?'MATCH FULL':isResults?'Match completed':`Only ${left} spots left`}</span><span>${joined}/${slots}</span></div>${full&&tdm?'<div class="tdm-full-note">सभी सीटें भर चुकी हैं</div>':''}</div>${action}</div></div></article>`;
  }).join('')||`<div class="empty" style="background:#fff;color:#555;padding:20px;border-radius:10px">${selectedGameMode?selectedGameMode+' के लिए अभी कोई '+tournamentFilter+' टूर्नामेंट उपलब्ध नहीं है।':tournamentFilter==='Upcoming'?'अभी कोई Upcoming टूर्नामेंट नहीं है। Admin Dashboard में BGMI TDM Quick Setup से मैच बनाएं।':tournamentFilter==='Ongoing'?'अभी कोई टूर्नामेंट चल नहीं रहा है।':'अभी कोई रिजल्ट उपलब्ध नहीं है।'}</div>`;
 }
-function openTournament(id){const t=data.tournaments.find(x=>x.id===id);if(!t)return;selectedTournamentId=id;document.getElementById('tournamentBrowse').classList.add('hidden');const box=document.getElementById('tournamentDetail');box.classList.remove('hidden');box.innerHTML=`<button class="secondary smallbtn" onclick="setTournamentFilter(tournamentFilter)">← Back to ${esc(tournamentFilter)}</button><div style="margin-top:16px;position:relative">${adminEditChip(t.id)}${isModeGame(t)?tdmPosterMarkup(t):posterMarkup(t)}<h2 style="margin:14px 0 6px">${esc(t.name)}</h2><span class="pill">${esc(t.game)} • ${esc(modeLabel(t))}</span><div class="stats" style="margin-top:14px"><div class="stat"><b>${tournamentAmount(t,t.fee)}</b><span>Entry Fee</span></div><div class="stat"><b>${tournamentAmount(t,t.perKill||0)}</b><span>Per Kill</span></div><div class="stat"><b>${tournamentAmount(t,t.prize)}</b><span>Prize Pool</span></div></div><div class="item"><div class="row" style="gap:10px;align-items:center"><div style="min-width:0;flex:1"><b>Prize Details</b><div class="muted">${esc(t.prizeDetails||'As announced soon')}</div></div>${(typeof isAdminUid==='function'&&isAdminUid(window.mahakalFirebaseUser?.uid))?`<button type="button" class="smallbtn secondary" onclick="iePrizeEdit(${String(t.id).replace(/[^0-9]/g,'')})">✏️ बदलें</button>`:''}</div></div><div class="item"><b>Type / Version / Map</b><div class="muted">${esc(t.mode||'Duo')} • ${esc(t.version||'TPP')} • ${esc(t.map||'ALL WEAPONS')}</div></div>${featureChips(t)}${modeRulesBlock(t)}<div class="item"><b>Date & Time</b><div class="muted">${esc(t.date||'जल्द घोषित होगा')}</div></div><div class="item"><b>Status</b><div class="muted">${esc(t.status||'Upcoming')}</div></div><div id="roomBox"></div><div class="item"><b>Participants</b><div id="participantsBox" class="muted"><button type="button" class="secondary smallbtn" onclick="loadParticipants(${t.id})">⟳ LOAD PARTICIPANTS</button></div></div>${mkAboutMatchHtml()}${(t.status||'Upcoming')==='Upcoming'?`<div style="position:sticky;bottom:64px;display:flex;gap:0;margin:16px -16px -16px;border-radius:0 0 12px 12px;overflow:hidden"><button type="button" style="flex:1;border-radius:0;background:#26c35a" onclick="openMyEntriesSheet(${t.id})">MY ENTRIES</button><button type="button" style="flex:1;border-radius:0;background:#3a93c4" onclick="joinTournament(${t.id})">JOIN NOW</button></div>`:''}</div>`;window.scrollTo(0,0);try{refreshRoomBox(id)}catch(e){}}
+function ieIsAdm(){return typeof isAdminUid==='function'&&isAdminUid(window.mahakalFirebaseUser?.uid);}
+function adminSecLine(id,key,label){if(!ieIsAdm())return '';return '<div style="margin:8px 0 0"><button type="button" class="smallbtn secondary" onclick="ieSecEdit('+String(id).replace(/[^0-9]/g,'')+',\''+key+'\')">✏️ '+label+'</button></div>';}
+function secRow(id,key,inner){if(!ieIsAdm())return '<div class="item">'+inner+'</div>';return '<div class="item"><div class="row" style="gap:10px;align-items:center"><div style="min-width:0;flex:1">'+inner+'</div><button type="button" class="smallbtn secondary" onclick="ieSecEdit('+String(id).replace(/[^0-9]/g,'')+',\''+key+'\')">✏️ बदलें</button></div></div>';}
+function ieAboutHtml(t){var txt=String((t&&t.about)||'').trim();var base=txt?'<div class="item"><details><summary style="cursor:pointer"><b>About this match</b> <span class="muted" style="font-size:12px">(tap to read)</span></summary><div style="font-size:14px;line-height:1.55;margin-top:8px;white-space:pre-wrap">'+esc(txt)+'</div></details></div>':mkAboutMatchHtml();return base+adminSecLine(t.id,'about','About बदलें');}
+function openTournament(id){const t=data.tournaments.find(x=>x.id===id);if(!t)return;selectedTournamentId=id;document.getElementById('tournamentBrowse').classList.add('hidden');const box=document.getElementById('tournamentDetail');box.classList.remove('hidden');box.innerHTML=`<button class="secondary smallbtn" onclick="setTournamentFilter(tournamentFilter)">← Back to ${esc(tournamentFilter)}</button><div style="margin-top:16px;position:relative">${adminEditChip(t.id)}${isModeGame(t)?tdmPosterMarkup(t):posterMarkup(t)}<h2 style="margin:14px 0 6px">${esc(t.name)}</h2><span class="pill">${esc(t.game)} • ${esc(modeLabel(t))}</span>${adminSecLine(t.id,'title','नाम / Game / Mode बदलें')}${adminSecLine(t.id,'amounts','Fee / Per Kill / Prize बदलें')}<div class="stats" style="margin-top:14px"><div class="stat"><b>${tournamentAmount(t,t.fee)}</b><span>Entry Fee</span></div><div class="stat"><b>${tournamentAmount(t,t.perKill||0)}</b><span>Per Kill</span></div><div class="stat"><b>${tournamentAmount(t,t.prize)}</b><span>Prize Pool</span></div></div><div class="item"><div class="row" style="gap:10px;align-items:center"><div style="min-width:0;flex:1"><b>Prize Details</b><div class="muted">${esc(t.prizeDetails||'As announced soon')}</div></div>${(typeof isAdminUid==='function'&&isAdminUid(window.mahakalFirebaseUser?.uid))?`<button type="button" class="smallbtn secondary" onclick="iePrizeEdit(${String(t.id).replace(/[^0-9]/g,'')})">✏️ बदलें</button>`:''}</div></div>${secRow(t.id,'typemap',`<b>Type / Version / Map</b><div class="muted">${esc(t.mode||'Duo')} • ${esc(t.version||'TPP')} • ${esc(t.map||'ALL WEAPONS')}</div>`)}${featureChips(t)}${modeRulesBlock(t)}${secRow(t.id,'date',`<b>Date & Time</b><div class="muted">${esc(t.date||'जल्द घोषित होगा')}</div>`)}${secRow(t.id,'status',`<b>Status</b><div class="muted">${esc(t.status||'Upcoming')}</div>`)}<div id="roomBox"></div><div class="item"><b>Participants</b><div id="participantsBox" class="muted"><button type="button" class="secondary smallbtn" onclick="loadParticipants(${t.id})">⟳ LOAD PARTICIPANTS</button></div></div>${ieAboutHtml(t)}${(t.status||'Upcoming')==='Upcoming'?`<div style="position:sticky;bottom:64px;display:flex;gap:0;margin:16px -16px -16px;border-radius:0 0 12px 12px;overflow:hidden"><button type="button" style="flex:1;border-radius:0;background:#26c35a" onclick="openMyEntriesSheet(${t.id})">MY ENTRIES</button><button type="button" style="flex:1;border-radius:0;background:#3a93c4" onclick="joinTournament(${t.id})">JOIN NOW</button></div>`:''}</div>`;window.scrollTo(0,0);try{refreshRoomBox(id)}catch(e){}}
 function loadParticipants(tid){const t=data.tournaments.find(x=>x.id===tid);const box=document.getElementById('participantsBox');if(!box||!t)return;const rows=slotClaimsFor(tid).slice().sort((a,b)=>(a.team-b.team)||String(a.pos).localeCompare(String(b.pos)));box.innerHTML=rows.length?rows.map(c=>`<div class="row" style="padding:4px 0"><span>${esc(slotLabelOf(t,c.team,c.pos))}</span><b>${esc(c.gamingName||'Player')}</b></div>`).join(''):'अभी कोई Participant नहीं है।';}
 /* ===== Slot system: Team / Position picker ===== */
 let pendingSlot=null;
@@ -1371,7 +1462,7 @@ function mkJoinedRows(tid){return (data.entries||[]).filter(function(e){return N
 function mkJoined(tid){if(mkJoinedRows(tid).length)return true;var u=window.mahakalFirebaseUser&&window.mahakalFirebaseUser.uid;return !!u&&slotClaimsFor(tid).some(function(c){return c.uid===u});}
 function mkCanSeeRoom(tid){return mkJoined(tid)||document.body.classList.contains('is-admin');}
 function mkRoomHtml(tid){var r=(window.mahakalRooms||{})[String(tid)];if(r===undefined)return '<div class="muted">Room details लोड हो रही हैं…</div>';if(!r||!r.roomId)return '<div class="muted">Room ID / Password Coming Soon… मैच शुरू होने से पहले यहीं दिखेगा।</div>';return '<div class="muted">Room ID: <span class="allow-select">'+esc(r.roomId)+'</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>'+(r.roomPassword?'<div class="muted">Password: <span class="allow-select">'+esc(r.roomPassword)+'</span> <button type="button" class="smallbtn" onclick="ieCopy(this)">📋 Copy</button></div>':'');}
-function refreshRoomBox(tid){var box=document.getElementById('roomBox');if(box){if(mkCanSeeRoom(tid)){var rm=(window.mahakalRooms||{})[String(tid)];var adm=document.body.classList.contains('is-admin')&&rm&&rm.roomId?'<button type="button" class="secondary smallbtn" style="margin-top:8px" onclick="adminDeleteRoom('+Number(tid)+')">🗑️ Room ID डिलीट करें</button>':'';box.innerHTML='<div class="item"><b>🎮 Match Room Details</b>'+mkRoomHtml(tid)+adm+'</div>';if(window.watchMahakalRoom)window.watchMahakalRoom(tid);}else{box.innerHTML='';}}}
+function refreshRoomBox(tid){var box=document.getElementById('roomBox');if(box){if(mkCanSeeRoom(tid)){var rm=(window.mahakalRooms||{})[String(tid)];var adm0=document.body.classList.contains('is-admin')&&rm&&rm.roomId?'<button type="button" class="secondary smallbtn" style="margin-top:8px" onclick="adminDeleteRoom('+Number(tid)+')">🗑️ Room ID डिलीट करें</button>':'';box.innerHTML='<div class="item"><b>🎮 Match Room Details</b>'+mkRoomHtml(tid)+(document.body.classList.contains('is-admin')?'<button type="button" class="secondary smallbtn" style="margin-top:8px;margin-right:6px" onclick="ieSecEdit('+Number(tid)+',\'room\')">✏️ Room ID / Password बदलें</button>':'')+adm0+'</div>';if(window.watchMahakalRoom)window.watchMahakalRoom(tid);}else{box.innerHTML='';}}}
 window.renderRoomBoxes=function(){if(typeof selectedTournamentId!=='undefined'&&selectedTournamentId!=null)refreshRoomBox(selectedTournamentId);var s=document.getElementById('myEntryRoom');if(s&&window._mesTid)s.innerHTML=mkRoomHtml(window._mesTid);try{refreshAdminRoomNote()}catch(e){}};
 async function adminDeleteRoom(tid){if(!tid){alert('पहले टूर्नामेंट चुनें।');return;}var t=data.tournaments.find(function(x){return x.id===tid});var rr=(window.mahakalRooms||{})[String(tid)];if(!await mkConfirm('"'+(t?t.name:tid)+'"'+(rr&&rr.roomId?' (Room ID: '+rr.roomId+')':'')+' का Room ID / Password डिलीट करें? खिलाड़ियों को यह दिखना बंद हो जाएगा।'))return;try{if(!window.deleteMahakalRoom)throw new Error('Firebase अभी तैयार नहीं है।');await window.deleteMahakalRoom(tid);(data.entries||[]).forEach(function(en){if(Number(en.tid)===tid){delete en.roomId;delete en.roomPassword;}});if(rr&&rr.roomId)data.notifications=(data.notifications||[]).filter(function(n){return n.roomId!==rr.roomId;});save();if(window.mahakalRooms)window.mahakalRooms[String(tid)]=null;try{window.renderRoomBoxes()}catch(e){}alert('Room ID / Password डिलीट हो गया।');}catch(err){alert('डिलीट नहीं हुआ: '+(err.message||err));}}
 function renderAdminRoomList(){var box=document.getElementById('adminRoomList');if(!box)return;var rooms=(window.mahakalAdminRooms||[]).filter(function(r){return r&&r.roomId});if(!rooms.length){box.innerHTML='<div class="muted">अभी कोई Room ID / Password publish नहीं है।</div>';return;}box.innerHTML=rooms.map(function(r){var t=data.tournaments.find(function(x){return String(x.id)===String(r.id)});var name=t?t.name:('Tournament #'+r.id+' (हटाया गया)');return '<div class="item"><b>'+esc(name)+'</b><div class="muted">Room ID: '+esc(r.roomId)+(r.roomPassword?' • Password: '+esc(r.roomPassword):'')+'</div><button type="button" class="secondary smallbtn" style="margin-top:6px" onclick="adminDeleteRoom('+Number(r.id)+')">🗑️ डिलीट करें</button></div>';}).join('');}
