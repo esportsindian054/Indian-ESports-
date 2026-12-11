@@ -1043,6 +1043,33 @@ body:not(.is-admin) input,body:not(.is-admin) textarea,body:not(.is-admin) selec
 
  /* ---- tournament editor ---- */
  var TF=[['name','text','नाम'],['game','text','Game'],['mode','text','Mode (Solo / Duo / Squad)'],['fee','number','Entry Fee'],['prize','number','Prize Pool'],['perKill','number','Per Kill'],['slots','number','Slots'],['version','text','Version'],['map','text','Map'],['killTarget','number','Kill Target'],['weaponRule','text','Weapon Rule'],['prizeDetails','text','Prize Details'],['date','text','Date & Time'],['watchUrl','text','Watch URL']];
+ function iePosterCompress(f){return new Promise(function(res,rej){
+  if(!f.type||f.type.indexOf('image/')!==0)return rej(new Error('कृपया JPG, PNG या WEBP image चुनें।'));
+  if(f.size>5*1024*1024)return rej(new Error('कृपया 5 MB से छोटी image चुनें।'));
+  var r=new FileReader();
+  r.onerror=function(){rej(new Error('Image पढ़ने में समस्या हुई।'));};
+  r.onload=function(){var img=new Image();
+   img.onerror=function(){rej(new Error('Image पढ़ी नहीं जा सकी। दूसरी image चुनें।'));};
+   img.onload=function(){try{
+    var mx=1200,sc=Math.min(1,mx/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
+    var x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    var q=.72,d=c.toDataURL('image/jpeg',q);
+    while(d.length>850000&&q>.42){q-=.06;d=c.toDataURL('image/jpeg',q);}
+    if(d.length>850000)return rej(new Error('यह image compress करने के बाद भी बड़ी है। कृपया छोटी image चुनें।'));
+    res(d);
+   }catch(e){rej(new Error('Image compress नहीं हो पाई। दूसरी image चुनें।'));}};
+   img.src=String(r.result||'');};
+  r.readAsDataURL(f);});}
+ function iePosterBlock(t){
+  var has=!!t.poster;
+  return '<div style="grid-column:1/-1"><label>टूर्नामेंट पोस्टर (वैकल्पिक)</label>'
+   +(has?'<img id="iePosterPrev" src="'+h(t.poster)+'" alt="poster" style="display:block;width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin:6px 0">':'<div id="iePosterPrevNote" class="muted" style="margin:4px 0;font-size:12px">अभी चुने गए Game का डिफ़ॉल्ट पोस्टर लग रहा है।</div>')
+   +'<input id="iePosterFile" type="file" accept="image/*" class="ie-in" style="padding:10px">'
+   +'<div class="muted" style="font-size:12px;margin-top:4px">नया पोस्टर चुनेंगे तो पुराना बदल जाएगा। 5 MB तक की image चुन सकते हैं।</div>'
+   +(has?'<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="iePosterRemove" style="width:auto"> पोस्टर हटाएँ (डिफ़ॉल्ट पोस्टर लगाएँ)</label>':'')
+   +'</div>';
+ }
  window.ieEditTournament=function(id){
   if(!isAdmin())return;
   var t=(typeof data!=='undefined'?data.tournaments:[]).find(function(x){return Number(x.id)===Number(id);});
@@ -1051,16 +1078,30 @@ body:not(.is-admin) input,body:not(.is-admin) textarea,body:not(.is-admin) selec
   var html='<h3>✏️ टूर्नामेंट एडिट करें</h3><div class="ie-grid">'+TF.map(function(f){
    var full=(f[0]==='prizeDetails'||f[0]==='weaponRule'||f[0]==='watchUrl'||f[0]==='name'||f[0]==='date');
    return '<div'+(full?' style="grid-column:1/-1"':'')+'><label>'+f[2]+'</label><input class="ie-in" data-f="'+f[0]+'" type="'+f[1]+'" '+(f[1]==='number'?'inputmode="decimal" step="any"':'')+' value="'+h(t[f[0]]==null?'':t[f[0]])+'"></div>';
-  }).join('')+'<div style="grid-column:1/-1"><label>Status</label><select class="ie-in" data-f="status">'+['Upcoming','Ongoing','Results'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select></div></div><div class="ie-row"><button type="button" id="ieTSave">सेव करें</button><button type="button" class="secondary" id="ieCancel">रद्द करें</button></div><p class="ie-msg" id="ieMsg"></p>';
+  }).join('')+'<div style="grid-column:1/-1"><label>Status</label><select class="ie-in" data-f="status">'+['Upcoming','Ongoing','Results'].map(function(s){return '<option'+(s===st?' selected':'')+'>'+s+'</option>';}).join('')+'</select></div>'+iePosterBlock(t)+'</div><div class="ie-row"><button type="button" id="ieTSave">सेव करें</button><button type="button" class="secondary" id="ieCancel">रद्द करें</button></div><p class="ie-msg" id="ieMsg"></p>';
   var u=openSheet(html),msg=u.querySelector('#ieMsg');
   u.querySelector('#ieCancel').onclick=closeSheet;
+  var newPoster=null,posterBusy=false,pf=u.querySelector('#iePosterFile');
+  if(pf)pf.onchange=function(){
+   var f=pf.files&&pf.files[0];newPoster=null;if(!f)return;
+   posterBusy=true;msg.textContent='पोस्टर तैयार हो रहा है…';
+   iePosterCompress(f).then(function(d){
+    posterBusy=false;newPoster=d;msg.textContent='✅ नया पोस्टर तैयार है। अब "सेव करें" दबाएँ।';
+    var pv=u.querySelector('#iePosterPrev');
+    if(!pv){pv=document.createElement('img');pv.id='iePosterPrev';pv.alt='poster';pv.style.cssText='display:block;width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin:6px 0';var nt=u.querySelector('#iePosterPrevNote');if(nt)nt.replaceWith(pv);else pf.parentNode.insertBefore(pv,pf);}
+    pv.src=d;var rm=u.querySelector('#iePosterRemove');if(rm)rm.checked=false;
+   }).catch(function(e){posterBusy=false;newPoster=null;pf.value='';msg.textContent=(e&&e.message)||'Image नहीं चुनी जा सकी।';});
+  };
   u.querySelector('#ieTSave').onclick=async function(ev){
+   if(posterBusy){msg.textContent='पोस्टर तैयार हो रहा है, थोड़ी देर रुकें।';return;}
    var b=ev.currentTarget,vals={};
    u.querySelectorAll('[data-f]').forEach(function(i){var k=i.getAttribute('data-f'),isNum=TF.some(function(f){return f[0]===k&&f[1]==='number';});vals[k]=isNum?Number(i.value||0):String(i.value).replace(/^\s+|\s+$/g,'');});
    if(!vals.name){msg.textContent='नाम खाली नहीं हो सकता।';return;}
+   var rmc=u.querySelector('#iePosterRemove');
+   if(newPoster)vals.poster=newPoster;else if(rmc&&rmc.checked)vals.poster='';
    var obj=Object.assign({},t,vals);delete obj.updatedAt;
    b.disabled=true;msg.textContent='सेव हो रहा है…';
-   try{await window.saveMahakalTournament(obj);Object.assign(t,vals);closeSheet();toast('✅ टूर्नामेंट अपडेट हो गया');if(typeof render==='function')render();}
+   try{await window.saveMahakalTournament(obj);Object.assign(t,vals);closeSheet();toast('✅ टूर्नामेंट अपडेट हो गया');secAfter(t);}
    catch(e){msg.textContent=errText(e);b.disabled=false;}
   };
  };
