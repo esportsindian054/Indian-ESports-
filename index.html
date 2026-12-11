@@ -949,7 +949,6 @@ body:not(.is-admin) input,body:not(.is-admin) textarea,body:not(.is-admin) selec
   var sec=document.getElementById('admin');if(!sec)return;
   sec.querySelectorAll('.adm-panel').forEach(function(panel){
     var cards=[].filter.call(panel.children,function(c){return c.classList&&c.classList.contains('card');});
-    if(cards.length<2)return;
     cards.forEach(function(card){
       var h=card.querySelector(':scope>h3');if(!h||card.classList.contains('adm-acc'))return;
       var body=document.createElement('div');body.className='adm-acc-b';
