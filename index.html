@@ -1886,12 +1886,12 @@ let stopWithdrawalFeed=null;function startWithdrawalFeed(user){if(stopWithdrawal
 
  /* ---------- Edit Player Details: save hote hi chhup jaye; khula/band ki yaad rahe ---------- */
  function peKey(){var u=(window.mahakalFirebaseUser&&window.mahakalFirebaseUser.uid)||'guest';return 'ie_pe_open_'+u;}
- function profileSaved(){var p=(typeof data!=='undefined'&&data.profile)||{};return !!(p.name&&p.mobile&&p.ign);}
- function peWantOpen(){var v=null;try{v=localStorage.getItem(peKey());}catch(e){}if(v==='1')return true;if(v==='0')return false;return !profileSaved();}
+ function profileSaved(){var p=(typeof data!=='undefined'&&data.profile)||{};return !!(p.name&&p.mobile);}
+ function peWantOpen(){if(window.__peOpen===true)return true;if(window.__peOpen===false)return false;return !profileSaved();}
  function peApply(){var c=document.getElementById('profileEditCard');if(!c)return;var open=peWantOpen();c.style.display=open?'':'none';}
  function ieToast(msg){var t=document.getElementById('ieToast');if(!t){t=document.createElement('div');t.id='ieToast';t.setAttribute('role','status');t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 16px);z-index:9999;background:#1f7a3a;color:#fff;border-radius:12px;padding:11px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 18px #0006;max-width:90%;text-align:center';document.body.appendChild(t);}t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},2400);}
- window.ieToggleProfileEdit=function(){var c=document.getElementById('profileEditCard');if(!c)return;var willOpen=c.style.display==='none';try{localStorage.setItem(peKey(),willOpen?'1':'0');}catch(e){}peApply();if(willOpen)c.scrollIntoView({behavior:'smooth',block:'start'});};
- window.iePEAfterSave=function(){try{localStorage.setItem(peKey(),'0');}catch(e){}peApply();ieToast('✅ प्रोफाइल सेव हो गई');window.scrollTo({top:0,behavior:'smooth'});};
+ window.ieToggleProfileEdit=function(){var c=document.getElementById('profileEditCard');if(!c)return;var willOpen=c.style.display==='none';window.__peOpen=willOpen;peApply();if(willOpen)c.scrollIntoView({behavior:'smooth',block:'start'});};
+ window.iePEReset=function(v){window.__peOpen=v;peApply();};  window.iePEAfterSave=function(){window.__peOpen=false;peApply();ieToast('✅ प्रोफाइल सेव हो गई');window.scrollTo({top:0,behavior:'smooth'});};
  try{updateTopbar();peApply();}catch(e){}
 })();
 </script>
@@ -1906,5 +1906,49 @@ window.ieCopy=function(btn){var el=btn.previousElementSibling,t=el?el.textConten
  function done(){var o=btn.textContent;btn.textContent='✅ Copied';setTimeout(function(){btn.textContent=o;},1500);}
  function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb);}else fb();};
+</script>
+<script>
+/* Profile "Edit Player Details": opens only when My Profile is tapped; closes automatically on leaving the page, on Back, or when another menu item is tapped. */
+(function(){
+  var _sp=window.showPage;if(typeof _sp!=='function')return;var cur=null;
+  window.showPage=function(id){
+    var r=_sp.apply(this,arguments);
+    try{
+      if(id!=='profile'){if(window.iePEReset)window.iePEReset(false);}
+      else if(cur!=='profile'){if(window.iePEReset)window.iePEReset(undefined);}
+      cur=id;
+    }catch(e){console.warn(e);}
+    return r;
+  };
+  document.querySelectorAll('#profile .profile-menu-card').forEach(function(b){
+    if((b.getAttribute('onclick')||'').indexOf('ieToggleProfileEdit')>-1)return;
+    b.addEventListener('click',function(){if(window.iePEReset)window.iePEReset(false);},true);
+  });
+})();
+</script>
+<script>
+/* Auto-collapse system: only one expandable section/form stays open at a time, and everything closes when you leave the page, go Back, or switch to another section. */
+(function(){
+  function closeDetails(except){document.querySelectorAll('details[open]').forEach(function(d){if(d!==except)d.removeAttribute('open');});}
+  function closeAdminCards(except){document.querySelectorAll('.adm-acc.open').forEach(function(c){if(c===except)return;c.classList.remove('open');var h=c.querySelector(':scope>.adm-acc-h');if(h)h.setAttribute('aria-expanded','false');});}
+  function resetWithdraw(){var co=document.getElementById('withdrawCheckout'),pk=document.getElementById('withdrawPackages');if(co&&co.style.display==='block'){co.style.display='none';if(pk)pk.style.display='';}}
+  function collapseAll(){closeDetails(null);closeAdminCards(null);resetWithdraw();if(window.iePEReset)window.iePEReset(false);}
+  /* 1) leaving / entering a page, or Back */
+  var _sp=window.showPage;
+  if(typeof _sp==='function'){window.showPage=function(id){var r=_sp.apply(this,arguments);try{collapseAll();if(id!=='wallet'&&window.setWalletTab)window.setWalletTab('overview');if(id==='profile'&&window.iePEReset)window.iePEReset(undefined);}catch(e){console.warn(e);}return r;};}
+  /* 2) switching wallet tab */
+  var _wt=window.setWalletTab;
+  if(typeof _wt==='function'){window.setWalletTab=function(){try{resetWithdraw();}catch(e){}return _wt.apply(this,arguments);};}
+  /* 3) FAQ / "About" style dropdowns: opening one closes the others */
+  document.addEventListener('toggle',function(e){var d=e.target;if(d&&d.tagName==='DETAILS'&&d.open)closeDetails(d);},true);
+  /* 4) Admin panels: opening one card closes the others; going back / into another panel closes all */
+  document.addEventListener('click',function(e){
+    var h=e.target.closest&&e.target.closest('.adm-acc-h');
+    if(h){var card=h.parentElement;setTimeout(function(){if(card.classList.contains('open'))closeAdminCards(card);},0);return;}
+    if(e.target.closest&&e.target.closest('.adm-back,[data-back],.adm-tile'))closeAdminCards(null);
+  },true);
+  /* 5) tapping any other Me-menu item closes the profile form */
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#profile .profile-menu-card');if(b&&(b.getAttribute('onclick')||'').indexOf('ieToggleProfileEdit')<0&&window.iePEReset)window.iePEReset(false);},true);
+})();
 </script>
 </body></html>
