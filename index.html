@@ -1348,7 +1348,7 @@ window.clearTournamentWinners=async()=>{
  if(!await mkConfirm('इस टूर्नामेंट के सभी Winners के नाम हटाएँ? (Wallet के Coins पर कोई असर नहीं होगा)'))return;
  try{await mkSaveWinners(tid,()=>[]);render();alert('Winners हटा दिए गए।');}catch(err){alert('नहीं हटे: '+(err.message||err));}
 };
-window.mkFeeText=function(t){return Number(t&&t.fee||0)<=0?'<span style="color:#00a85a;font-weight:900">FREE</span>':mkFeeText(t);};
+window.mkFeeText=function(t){return Number(t&&t.fee||0)<=0?'<span style="color:#00a85a;font-weight:900">FREE</span>':tournamentAmount(t,t.fee);};
 window.mkPrizeText=function(txt){
  const raw=String(txt==null?'':txt),re=/#\s*(\d+)\s*[.:=\-]\s*(\d+)/g,m=[...raw.matchAll(re)];
  if(!m.length)return esc(raw);
